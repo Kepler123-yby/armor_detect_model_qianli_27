@@ -1,0 +1,2 @@
+# armor_detect_model_qianli_27
+重庆大学千里战队27赛季装甲板模型处理、训练框架
