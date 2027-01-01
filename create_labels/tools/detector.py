@@ -23,17 +23,18 @@ class Detector:
         blue_mask = cv2.inRange(rgb, self.blue_lower, self.blue_upper)
 
         red, blue, green = cv2.split(rgb)
-        red_diff = cv2.subtract(red, cv2.max(green, blue))
+        red_diff = cv2.subtract(red, cv2.max(green, blue))  # 减法
         blue_diff = cv2.subtract(blue, cv2.max(red, green))
 
         if color_type == 0:
-            mask = blue_mask
-            diff = blue_diff
+            mask = cv2.bitwise_and(red_mask, cv2.inRange(red_diff, self.color_diff, 255))
         elif color_type == 1:
-            mask = red_mask
-            diff = red_diff
+            mask = cv2.bitwise_and(blue_mask, cv2.inRange(blue_diff, self.color_diff, 255))
         else:
             raise ValueError("颜色类型的值不合法！")
+
+        return Detector().fit_rectangles(mask)
+
 
     @staticmethod
     def fit_rectangles(
@@ -59,8 +60,29 @@ class Detector:
 
             box = cv2.boxPoints(rect)
 
-            # if not min_fill <= 
+            if not min_fill <= Detector().fill_ratio(mask=mask, box=box) <= max_fill:
+                continue
+
+            boxes.append(box)
+
+        return boxes
+
 
     @staticmethod
     def fill_ratio(mask : np.ndarray, box : np.ndarray) -> float:
-        
+        points = np.rint(box).astype(np.int32)
+        x, y, w, h = cv2.boundingRect(points)
+        left, top = max(x, 0), max(y, 0)
+        right, bottom = min(left + w, mask.shape[1]), min(top + h, mask[0])
+        if left >= right or top >= bottom:
+            return 0.0
+
+        roi = mask[top:bottom, left:right]
+        box_mask = np.zeros(roi.shape, dtype=np.uint8)
+        cv2.fillConvexPoly(box_mask, points - np.ndarray([left, top], dtype=np.int32), 256)
+        area = cv2.countNonZero(box_mask)
+
+        if area == 0:
+            return 0
+
+        return cv2.countNonZero(cv2.bitwise_and(roi, box_mask)) / area
